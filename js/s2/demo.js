@@ -5,7 +5,7 @@
   const CFG = globalThis.APP_CONFIG;
   const S = CFG.season2;
   const KEY = "squat-s2-demo";
-  const FIRST = "2026-10-12", LAST = "2026-12-01";
+  const FIRST = "2026-10-12", LAST = "2026-12-05";
 
   /* 網址加 &reset：清掉所有試玩紀錄，回到開季第一天晚上（先看規則、再蓋章） */
   if (/[?&]reset\b/.test(location.search)) {

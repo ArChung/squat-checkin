@@ -48,5 +48,8 @@ globalThis.APP_CONFIG = {
       { id: "gb", members: ["guantou", "xiaobai"], color: "#221d15" },
       { id: "jd", members: ["xiaoj", "dami"],      color: "#201825" }
     ]
-  }
+  },
+
+  /* 季與季之間的休息：第二季結束後首頁顯示結案報告＋倒數到下一季 */
+  next: { name: "第三季", start: "2026-12-04" }
 };

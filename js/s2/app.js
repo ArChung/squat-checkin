@@ -74,6 +74,8 @@
   let autoClaimTried = false;
   let entryPending = true;   // 這次是剛打開／剛切回來：全員達成的話再放一次慶祝
   let heroHTML = "";
+  let finalHTML = "";
+  let finalLetters = null; // 第 6 週週報＝顧問的結業信
   let board = "today";      // 排行看哪一天：today＝今日、y＝昨天
   let boardSwitch = false;   // 剛切換今日／昨天：這次重畫不做抽換動畫
 
@@ -239,6 +241,12 @@
       late.innerHTML = `3 點換日・還剩 <b>${fmtDur(dayStartTs(S2.addDays(today, 1)) - S2.Clock.now())}</b>`;
     } else {
       late.classList.add("hidden");
+    }
+    const bc = $("#breakCount");
+    if (bc && CFG.next) {
+      const ms = dayStartTs(CFG.next.start) - S2.Clock.now();
+      const days = Math.floor(ms / 86400000);
+      bc.innerHTML = ms <= 0 ? "0:00:00" : days >= 1 ? `${days}<small>天</small>${fmtDur(ms - days * 86400000)}` : fmtDur(ms);
     }
     const pc = $("#preCount");
     if (pc) {
@@ -1240,6 +1248,24 @@
   }
 
   let renderLater = false;
+  /* 季末：橫幅（休息到下一季）＋結案報告，打卡區和排行收起來 */
+  function renderFinal(v) {
+    const post = v.ph === "post";
+    $("#breakBanner").classList.toggle("hidden", !post);
+    $("#final").classList.toggle("hidden", !post);
+    $("#hero").classList.toggle("hidden", post);
+    document.querySelector(".league").classList.toggle("hidden", post);
+    if (!post) return;
+    const N = CFG.next;
+    const started = N && S2.Clock.now() >= dayStartTs(N.start);
+    const banner = N ? `<p class="kicker">${started ? "Next Season" : "休息中"}</p>
+      <p class="break-title">${started ? `${esc(N.name)}準備中` : `${esc(N.name)} ${dayLabel(N.start)}開蹲`}</p>
+      ${started ? "" : `<p class="break-count">還有 <b id="breakCount"></b></p>`}` : `<p class="kicker">休息中</p>`;
+    if ($("#breakBanner").dataset.html !== banner) { $("#breakBanner").innerHTML = banner; $("#breakBanner").dataset.html = banner; }
+    const html = S2Final.html(store().data, { me: v.me, horo, w6: finalLetters });
+    if (html !== finalHTML) { $("#final").innerHTML = html; finalHTML = html; }
+  }
+
   function renderAll() {
     if (Fx.introBusy()) {
       if (!renderLater) { renderLater = true; Fx.afterIntro(() => { renderLater = false; renderAll(); }); }
@@ -1251,6 +1277,7 @@
     renderHeader(v);
     renderReport(v);
     renderHero(v);
+    renderFinal(v);
     $("#rulesInline").classList.toggle("hidden", v.ph !== "pre");
     if (v.ph === "pre" && !$("#rulesInline").innerHTML) $("#rulesInline").innerHTML = rulesHTML();
     renderStalls(v);
@@ -1321,7 +1348,13 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // 每次打開都從最上面開始
   renderSoundBtn();
   fetch("data/horoscope.json", { cache: "no-cache" }).then((r) => r.json()).then((j) => { horo = j; renderAll(); }).catch(() => {});
-  if (!DEMO) fetch("data/reports/index.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { reports = j; if (j) renderAll(); }).catch(() => {});
+  if (!DEMO) fetch("data/reports/index.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    reports = j;
+    if (j) renderAll();
+    if (j && j.latest && j.latest.week === S.weeks) {
+      fetch(`data/reports/w${S.weeks}.json`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((w) => { if (w) { finalLetters = w; renderAll(); } }).catch(() => {});
+    }
+  }).catch(() => {});
 
   /* 先畫骨架（雲端資料還沒到也看得到招牌和攤位），再把「第一次重繪」的資格還回去，避免開頁就把大家當成剛蓋章 */
   renderAll();
@@ -1334,7 +1367,7 @@
 
   /* 入場動態：畫面已經用上次的快取畫好，等字型（最多 0.25 秒）就開印；雲端新資料等開場播完再補上 */
   Promise.race([document.fonts ? document.fonts.ready : null, new Promise((r) => setTimeout(r, 250))].filter(Boolean))
-    .then(() => Fx.intro(".top > *, #report, #hero > *, #hero .claim-list > li, #rulesInline > *, #rulesInline li, .league > *, #stalls > *, #notify, #admin, .footer"));
+    .then(() => Fx.intro(".top > *, #report, #breakBanner > *, #final > section, #final .fr-card, #final .fr-tile, #hero > *, #hero .claim-list > li, #rulesInline > *, #rulesInline li, .league > *, #stalls > *, #notify, #admin, .footer"));
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").then(renderNotify).catch(() => {});
